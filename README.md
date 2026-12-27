@@ -30,7 +30,86 @@
 - 旧更新服务的运行目录和 systemd 单元名已改为中性的 `wbproxy-updater`。
 - 源码注释里保留的 GitHub 链接只用于第三方协议参考或开源信息致谢，不指向原来的仓库。
 
-## 二、部署到 Linux 服务器
+## 二、部署到 Windows 10（桌面本机）
+
+适用于 **Windows 10（64 位）**，Windows 11 同样可用。仓库自带 `.bat` 启动脚本，不需要 Docker、WSL 或额外的面板程序。
+
+### 1. 安装 Python 3.9+
+
+1. 从 Python 官网下载 Python 3.9 及以上版本的 Windows 64 位安装包（推荐 3.11 或 3.12）。
+2. 安装时勾选 **“Add python.exe to PATH”**，并保留默认的 `py` 启动器。
+3. 打开一个新的命令提示符（Win + R 输入 `cmd` 回车），执行下面的命令确认：
+
+```bat
+python --version
+```
+
+能显示 `Python 3.9` 以上版本即可。如果提示找不到 `python`，也可以试试 `py --version`。
+
+> 这份干净源码删掉了旧包里自带的 `python\` 运行时目录，所以 Windows 上需要自己装好 Python，启动脚本会自动使用系统里的 `python` / `pythonw` / `py`。
+
+如果要用 Clash 订阅渲染等可选功能，可以再装一个 PyYAML（不装不影响主网关）：
+
+```bat
+python -m pip install pyyaml
+```
+
+### 2. 下载源码并启动
+
+把仓库下载或克隆到任意普通目录，例如 `D:\workbuddy-api`，进入这个目录后按下面三种方式任选一种：
+
+- **推荐第一次使用**：双击 `start-wb-proxy-visible.bat`。它会弹出一个黑窗口并直接显示启动日志，关掉窗口就会停止服务。
+- **日常后台运行**：双击 `start-wb-proxy.bat`。它使用 `pythonw` 在后台静默运行，并自动打开一个实时日志窗口；关掉日志窗口不会停服务。
+- **指定 3030 端口**：在源码文件夹的地址栏输入 `cmd` 回车，然后执行：
+
+```bat
+start-wb-proxy-visible.bat 3030
+```
+
+或者用后台模式：
+
+```bat
+start-wb-proxy.bat 3030
+```
+
+（不传端口时默认使用 `8788`。）第一次启动如果 Windows 防火墙弹窗，允许 **“专用网络”** 访问即可。
+
+启动后访问：
+
+- 管理面板：`http://127.0.0.1:3030/`（默认端口时是 `8788`）
+- OpenAI 兼容 API：`http://127.0.0.1:3030/v1`
+- 默认面板密码：`admin`，首次登录后请在设置里修改
+
+### 3. Windows 脚本一览
+
+| 脚本 | 用途 |
+| --- | --- |
+| `start-wb-proxy.bat [端口]` | 后台静默启动，自动打开日志窗口 |
+| `start-wb-proxy-visible.bat [端口]` | 在当前窗口前台启动，适合第一次排查问题 |
+| `start-wb-proxy-lan.bat [端口] [API Key]` | 监听所有网卡，供局域网设备访问；不填 Key 会自动生成并在控制台打印 |
+| `start-wb-proxy-lan-visible.bat [端口] [API Key]` | 局域网模式的可见窗口版本 |
+| `allow-firewall.bat [端口]` | 自动请求管理员权限，添加 Windows 防火墙入站规则 |
+| `restart-wb-proxy.bat [端口] [API Key]` | 先停掉本机所有 `wb_proxy.py` 进程，再以局域网模式重启 |
+| `start-workbuddy-all.bat [端口]` | 启动网关并打开 WorkBuddy 工作台窗口（进阶用法，一般用不到） |
+
+### 4. 局域网共享（手机、其他电脑访问）
+
+1. 运行 `start-wb-proxy-lan.bat 3030`（会自动生成并打印一个 API Key，请记下来）。
+2. 运行一次 `allow-firewall.bat 3030`，在用户账户控制（UAC）提示里点“是”。
+3. 用 `ipconfig` 查看这台 Windows 电脑的 IPv4 地址，比如 `192.168.1.20`。
+4. 其他设备访问 `http://192.168.1.20:3030/`，API 地址是 `http://192.168.1.20:3030/v1`，调用时需要带上刚才的 API Key。
+
+只在自己电脑上用的话，用 `127.0.0.1` 访问最安全，不要把 3030 端口映射到公网。
+
+### 5. 停止、重启与开机自启
+
+- **停止**：面板右上角的关机按钮；或者对前台窗口按 `Ctrl+C` / 直接关窗口；后台模式可以在任务管理器里结束 `pythonw.exe`。
+- **重启**：先停掉旧的，再双击对应的启动脚本。
+- **开机自启（可选）**：Win + R 输入 `shell:startup` 回车，在打开的启动文件夹里放一个指向 `start-wb-proxy.bat` 的快捷方式，并在快捷方式属性里把端口参数加上（例如 `3030`）。
+
+> 运行后产生的账号、设置、用量等数据都在源码目录下的 `accounts\`、`usage\`、`catalog\` 里，升级或移动源码时请保留这几个目录，但不要把它们提交到 Git。
+
+## 三、部署到 Linux 服务器
 
 ### 环境要求
 
@@ -80,12 +159,17 @@ ssh -L 3030:127.0.0.1:3030 你的用户名@服务器地址
 
 首次启动和首次访问时，程序会自动重新创建 `accounts/`、`usage/` 等目录及默认设置文件；这几个目录里的内容由你运行后产生，**不要提交到 Git**。
 
-## 三、目录结构
+## 四、目录结构
 
 ```text
 workbuddy2api-clean/
-├── start-wb-proxy.sh             # Linux / macOS 启动脚本（用户命令 ./start-wb-proxy.sh 3030）
-├── start-wb-proxy-*.sh/.bat/.command
+├── start-wb-proxy.sh             # Linux / macOS 启动脚本（./start-wb-proxy.sh 3030）
+├── start-wb-proxy.bat            # Windows 10/11 后台启动脚本（可带端口参数）
+├── start-wb-proxy-visible.bat    # Windows 10/11 前台窗口启动脚本
+├── start-wb-proxy-lan*.bat       # Windows 局域网共享启动脚本
+├── allow-firewall.bat            # Windows 防火墙入站规则
+├── restart-wb-proxy.bat          # Windows 停止旧实例并以局域网模式重启
+├── *.sh / *.command / *.bat      # 其余平台启动与维护脚本
 ├── restart-wb-proxy.*
 ├── allow-firewall.*
 ├── wb_*.py                       # 网关、账号池、调度、面板、更新等源码
@@ -102,13 +186,13 @@ workbuddy2api-clean/
 └── README.md
 ```
 
-## 四、更新功能说明
+## 五、更新功能说明
 
 - 默认情况下，更新检查处于关闭状态，并且没有任何默认仓库地址，后台不会自动联网检查更新。
 - 如果想使用代码内置的更新检查，可以设置环境变量 `WB_UPDATE_REPO=你的GitHub用户名/仓库名`，并自行准备对应格式的 Release 资源；不设置就保持原样即可。
 - 之前依赖旧仓库的阿里云自动更新部署文件没有包含在这份源码里。
 
-## 五、重新上传 Git 时的注意事项
+## 六、重新上传 Git 时的注意事项
 
 本目录已经带有 `.gitignore`，会忽略 `accounts/`、`usage/`、`catalog/` 里的运行数据以及 `__pycache__/`、`updates/`、`python/` 等。上传前可以再确认一下：
 
@@ -119,6 +203,6 @@ git ls-files accounts usage catalog
 
 确认输出里没有账号、用量、缓存之类的文件后再提交。
 
-## 六、许可证
+## 七、许可证
 
 MIT License，见 `LICENSE`。

@@ -1,0 +1,23 @@
+# 运行时数据，绝不提交
+accounts/*
+!accounts/.gitkeep
+usage/*
+!usage/.gitkeep
+catalog/*
+!catalog/.gitkeep
+subbridge-data/
+updates/
+
+# Python 缓存与本地虚拟环境 / 运行时
+__pycache__/
+*.py[cod]
+.python-version
+.venv/
+venv/
+python/
+.venv-win/
+
+# 日志与杂项
+*.log
+.DS_Store
+Thumbs.db
